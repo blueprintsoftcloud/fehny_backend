@@ -1,42 +1,39 @@
-Walkthrough - Premium Rental Management Frontend Integration
-This walkthrough summarizes the completed frontend integration for the premium, production-grade Rental Management module. The integration links the interactive React views with the backend MongoDB database APIs and Mongoose product schema updates.
+Here's the complete, consolidated prompt covering everything we discussed:
 
-Changes Made
-1. New Rental Booking Creation
-File: 
-NewRentalBooking.tsx
-Refactoring:
-Replaced the mock static array RENTAL_PRODUCTS with a dynamic catalog fetched directly from GET /user/products/search?limit=100 on component mount.
-Linked row selectors and choice dropdowns to search and display active database products, using the backend's rentalStock (mapped as available in state) to enforce stock level verification on the client side.
-Replaced the mock form submission timer with a real integration call using the api helper to target POST /api/admin/rentals/new.
-Sent customer name, phone, address, reservation dates, selected booking item product IDs/quantities, advance payment details, and uploaded ID document names to the backend.
-Handled form resets and success toasts.
-2. Rental Booking History Table
-File: 
-RentalHistory.tsx
-Refactoring:
-Replaced static local bookings state with booking records dynamically retrieved from GET /api/admin/rentals.
-Passed search queries, status filters, and pagination values directly into the backend endpoint queries to handle searching, status filtering, and list pagination.
-Replaced the single mock product name cell with a multi-item list mapping, cleanly showing all items (name, code, quantity) reserved in each rental contract.
-Connected the "Mark Returned" popover action to call PATCH /api/admin/rentals/:id/return dynamically, restocking database inventory levels and transitioning contract status to "Returned".
-Implemented pagination controls at the bottom of the log table.
-3. Rental Overview Dashboard
-File: 
-RentalDashboard.tsx
-Refactoring:
-Dynamically fetched all current reservations and product listings from the database on page mount.
-Replaced hardcoded dashboard numbers (Active Rentals, Today's Dispatches, Expected Returns, Overdue Alerts) with reactive calculations.
-Replaced mock calendar reservation blocks inside renderCalendarGrid with reactive event mapping calculated directly from Mongoose database logs.
-Populated the "Low Rental Stock" panel by retrieving products from the database and filtering for items with rentalStock <= 2, providing automatic warnings.
-Verification & Build Results
-We performed complete TypeScript compilation checks:
+---
 
-Ran verification command:
-powershell
+**Prompt:**
 
-npx tsc --noEmit
-Result: Compiles cleanly with zero errors. All Mongoose schema connections and endpoint integrations are verified as correct.
-Resolved Issues
-1. Products Showing "0 Left" in Rental Autocomplete
-Root Cause: The backend's public /user/products/search query had an explicit select block in product-user.controller.ts that filtered out rentalStock from being sent in the response payload.
-Fix: Modified the search controller select array to include rentalStock: true. Verified clean compilation and dynamic payload delivery to the client choice rows. Note that pre-existing products in the database default to 0 rental stock until manually set in MongoDB.
+> Update my e-commerce warehouse/shipping system with the following changes. I'm using `shipping.service.ts`, `settings.controller.ts`, `address.controller.ts`, `order.controller.ts`, `WarehouseSettings.tsx`, `CheckoutPage.tsx`, and `AddressForm.tsx`.
+>
+> **1. Remove these existing config fields entirely:**
+> - `sameStateName` (`SHIPPING_SAME_STATE`)
+> - `otherStateFlatRate` (`SHIPPING_OTHER_STATE_FLAT`)
+> - `sameStateBaseRate` (`SHIPPING_SAME_STATE_BASE`)
+> - `manualFlatRate` (`SHIPPING_MANUAL_FLAT`)
+>
+> **2. Replace them with a per-state base rate map:**
+> - Admin UI (`WarehouseSettings.tsx`) gets a **State dropdown** (all Indian states/UTs). Selecting a state reveals an input field to set that state's **Base Rate (₹)**. Admin can add multiple states, each with its own rate, stored as something like `stateRates: Record<string, number>` (or a new `ShippingStateRate` table) in place of the old AppSetting keys.
+>
+> **3. Keep these exactly as-is, applied globally to every state:**
+> - `sameStateFreeKmThreshold` (`SHIPPING_SAME_STATE_FREE_KM`, default 10 km)
+> - `sameStatePerKmRate` (`SHIPPING_SAME_STATE_PER_KM`, default ₹5/km)
+>
+> **4. New shipping calculation formula (applies to any Indian state, not just one "home" state):**
+> ```
+> shippingCharge = stateRates[customerState] + max(0, distanceKm - freeKmThreshold) × perKmRate
+> ```
+>
+> **5. Location precision fallback chain (replaces the old single "manual flat rate"):**
+> 1. **GPS pin available** → use exact Haversine distance from warehouse to pin.
+> 2. **No GPS, but pincode present** → resolve the pincode to its centroid lat/lng and use that distance in the same formula above.
+> 3. **No GPS and no valid pincode** → use a flat fallback fee (new configurable `noLocationFlatRate`, replacing `manualFlatRate`).
+>
+> **6. Checkout UX (`CheckoutPage.tsx`):**
+> - Shipping must **never display as "Free" or ₹0** just because GPS hasn't been captured yet.
+> - As soon as the customer selects/types their **state** (and/or pincode resolves), immediately show the fallback/pincode-based shipping estimate.
+> - Once the customer drops a GPS pin on the map, update the shown fee to the more precise GPS-based calculation.
+>
+> **7. Unchanged:** International orders still get `₹0 — "No international shipping available"`.
+>
+> Please update `shipping.service.ts` (`calculateShippingWithConfig`), the `ShippingConfig` interface/DB schema, `settings.controller.ts`, `WarehouseSettings.tsx` admin UI, and `CheckoutPage.tsx`'s live shipping display accordingly.

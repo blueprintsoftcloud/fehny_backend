@@ -3,7 +3,7 @@ import { CompanySettings } from "../models/mongoose";
 import { uploadToCloudinary } from "../config/cloudinary";
 import logger from "../utils/logger";
 
-const KEYS = ["COMPANY_NAME", "COMPANY_TAGLINE", "COMPANY_LOGO", "COMPANY_FAVICON", "ANNOUNCEMENT_BAR", "ANNOUNCEMENT_BAR_ENABLED"] as const;
+const KEYS = ["COMPANY_NAME", "COMPANY_TAGLINE", "COMPANY_LOGO", "COMPANY_FAVICON", "SHOW_COMPANY_NAME", "SHOW_COMPANY_TAGLINE", "ANNOUNCEMENT_BAR", "ANNOUNCEMENT_BAR_ENABLED"] as const;
 type CompanyKey = (typeof KEYS)[number];
 
 const DEFAULT_HERO_CONFIG = {
@@ -49,7 +49,7 @@ const DEFAULT_FOOTER_CONFIG = {
       mailLink: "info@yourbrand.com",
     },
     "3": {
-      tagline: "From our looms to your wardrobe — authentically Indian.",
+      tagline: "From our looms to your wardrobe -- authentically Indian.",
       newsletterTitle: "Stay in the loop",
       instagramLink: "https://instagram.com",
       facebookLink: "https://facebook.com",
@@ -57,6 +57,59 @@ const DEFAULT_FOOTER_CONFIG = {
       mailLink: "info@yourbrand.com",
     },
   },
+};
+
+const DEFAULT_HIGHLIGHTS_CONFIG = {
+  enabled: true,
+  sectionTitle: "WHY CHOOSE US",
+  sectionSubtitle: "Crafted with Purity & Passion",
+  items: [
+    {
+      id: "1",
+      title: "NON ALCOHOLIC ATTAR",
+      subtitle: "100% Pure & Alcohol Free",
+      icon: "leaf",
+      image: "",
+    },
+    {
+      id: "2",
+      title: "100% PURE FRAGRANCE OIL",
+      subtitle: "Unmatched Purity",
+      icon: "flask",
+      image: "",
+    },
+    {
+      id: "3",
+      title: "PREMIUM QUALITY",
+      subtitle: "Handpicked Luxury Ingredients",
+      icon: "diamond",
+      image: "",
+    },
+    {
+      id: "4",
+      title: "LONG LASTING & SKIN FRIENDLY",
+      subtitle: "Dermatologically Safe & Lasts All Day",
+      icon: "clock",
+      image: "",
+    },
+    {
+      id: "5",
+      title: "SUSTAINABLE & ETHICAL",
+      subtitle: "Cruelty Free & Eco Friendly",
+      icon: "shield",
+      image: "",
+    },
+  ],
+};
+
+const DEFAULT_ABOUT_CONFIG = {
+  enabled: true,
+  tagline: "ABOUT FEHNY",
+  heading: "CRAFTED WITH PASSION.\nMADE TO LEAVE A MARK.",
+  description: "Our luxury non-alcoholic attars are meticulously crafted using the finest ingredients, blending tradition with modern perfection.",
+  ctaText: "KNOW MORE",
+  ctaLink: "/products",
+  image: "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&q=80&w=1200",
 };
 
 // GET /api/admin/company-settings  — public (invoice pages need it)
@@ -85,19 +138,21 @@ const parseJsonOrDefault = <T>(value: string | undefined, fallback: T): T => {
   }
 };
 
-// GET /api/admin/homepage-config  — admin only (hero + footer template config)
+// GET /api/admin/homepage-config  — admin only (hero + footer + highlights + about template config)
 export const getHomepageConfig = async (_req: Request, res: Response) => {
   try {
     const rows = (await prisma.appSetting.findMany({
-      where: { key: { in: ["HERO_CONFIG", "FOOTER_CONFIG"] } },
+      where: { key: { in: ["HERO_CONFIG", "FOOTER_CONFIG", "HIGHLIGHTS_CONFIG", "ABOUT_CONFIG"] } },
     })) || [];
     const map: Record<string, string> = {};
     for (const row of rows) map[row.key] = row.value;
 
     const heroConfig = parseJsonOrDefault(map["HERO_CONFIG"], DEFAULT_HERO_CONFIG);
     const footerConfig = parseJsonOrDefault(map["FOOTER_CONFIG"], DEFAULT_FOOTER_CONFIG);
+    const highlightsConfig = parseJsonOrDefault(map["HIGHLIGHTS_CONFIG"], DEFAULT_HIGHLIGHTS_CONFIG);
+    const aboutConfig = parseJsonOrDefault(map["ABOUT_CONFIG"], DEFAULT_ABOUT_CONFIG);
 
-    res.status(200).json({ heroConfig, footerConfig });
+    res.status(200).json({ heroConfig, footerConfig, highlightsConfig, aboutConfig });
   } catch (err: any) {
     logger.error("getHomepageConfig error", err);
     res.status(500).json({ message: "Error fetching homepage config" });
@@ -138,6 +193,40 @@ export const updateFooterConfig = async (req: Request, res: Response) => {
   }
 };
 
+// PUT /api/admin/homepage-config/highlights  — admin only
+export const updateHighlightsConfig = async (req: Request, res: Response) => {
+  try {
+    const config = req.body as object;
+    const value = JSON.stringify(config);
+    await prisma.appSetting.upsert({
+      where: { key: "HIGHLIGHTS_CONFIG" },
+      update: { value },
+      create: { key: "HIGHLIGHTS_CONFIG", value },
+    });
+    res.status(200).json({ message: "Highlights config updated", highlightsConfig: config });
+  } catch (err: any) {
+    logger.error("updateHighlightsConfig error", err);
+    res.status(500).json({ message: "Error updating highlights config" });
+  }
+};
+
+// PUT /api/admin/homepage-config/about  — admin only
+export const updateAboutConfig = async (req: Request, res: Response) => {
+  try {
+    const config = req.body as object;
+    const value = JSON.stringify(config);
+    await prisma.appSetting.upsert({
+      where: { key: "ABOUT_CONFIG" },
+      update: { value },
+      create: { key: "ABOUT_CONFIG", value },
+    });
+    res.status(200).json({ message: "About section config updated", aboutConfig: config });
+  } catch (err: any) {
+    logger.error("updateAboutConfig error", err);
+    res.status(500).json({ message: "Error updating about section config" });
+  }
+};
+
 // POST /api/admin/upload-image  — admin only (returns Cloudinary URL)
 export const uploadAdminImage = async (req: Request, res: Response) => {
   try {
@@ -154,12 +243,22 @@ export const uploadAdminImage = async (req: Request, res: Response) => {
 // PUT /api/admin/company-settings  — admin + super admin
 export const updateCompanySettings = async (req: Request, res: Response) => {
   try {
-    const { companyName, companyTagline, logoUrl, faviconUrl, announcementBar } = req.body as {
+    const {
+      companyName,
+      companyTagline,
+      logoUrl,
+      faviconUrl,
+      announcementBar,
+      showCompanyName,
+      showCompanyTagline,
+    } = req.body as {
       companyName?: string;
       companyTagline?: string;
       logoUrl?: string;
       faviconUrl?: string;
       announcementBar?: string;
+      showCompanyName?: boolean | string;
+      showCompanyTagline?: boolean | string;
     };
 
     const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
@@ -192,6 +291,12 @@ export const updateCompanySettings = async (req: Request, res: Response) => {
     if (finalFaviconUrl !== undefined) {
       updates.push({ key: "COMPANY_FAVICON", value: finalFaviconUrl });
     }
+    if (showCompanyName !== undefined) {
+      updates.push({ key: "SHOW_COMPANY_NAME", value: String(showCompanyName) });
+    }
+    if (showCompanyTagline !== undefined) {
+      updates.push({ key: "SHOW_COMPANY_TAGLINE", value: String(showCompanyTagline) });
+    }
     if (announcementBar !== undefined) {
       updates.push({ key: "ANNOUNCEMENT_BAR", value: announcementBar });
     }
@@ -215,6 +320,8 @@ export const updateCompanySettings = async (req: Request, res: Response) => {
       COMPANY_TAGLINE: null,
       COMPANY_LOGO: null,
       COMPANY_FAVICON: null,
+      SHOW_COMPANY_NAME: null,
+      SHOW_COMPANY_TAGLINE: null,
       ANNOUNCEMENT_BAR: null,
       ANNOUNCEMENT_BAR_ENABLED: null,
     };

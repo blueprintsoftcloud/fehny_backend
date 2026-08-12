@@ -17,14 +17,14 @@ import {
 } from "../controllers/admin.controller";
 import { validate } from "../middleware/validate.middleware";
 import { createUserSchema } from "../schemas/user.schema";
-import { getCompanySettings, updateCompanySettings, getHomepageConfig, updateHeroConfig, updateFooterConfig, uploadAdminImage, toggleAnnouncementBar } from "../controllers/companySettings.controller";
+import { getCompanySettings, updateCompanySettings, getHomepageConfig, updateHeroConfig, updateFooterConfig, updateHighlightsConfig, updateAboutConfig, uploadAdminImage, toggleAnnouncementBar } from "../controllers/companySettings.controller";
 import upload from "../middleware/upload";
 import {
   getTrackedCustomers,
   getCustomerWishlist,
   getCustomerCart,
 } from "../controllers/customerTracker.controller";
-import rentalRouter from "./rental.routes";
+
 
 const router = Router();
 
@@ -65,17 +65,16 @@ router.patch("/announcement-toggle", authMiddleware, adminMiddleware, toggleAnno
 // Single-image upload utility (hero images, etc.)
 router.post("/upload-image", authMiddleware, adminMiddleware, upload.single("image"), uploadAdminImage);
 
-// Homepage config (hero + footer templates)
+// Homepage config (hero + footer + highlights + about templates)
 router.get("/homepage-config", authMiddleware, adminMiddleware, getHomepageConfig);
 router.put("/homepage-config/hero", authMiddleware, adminMiddleware, updateHeroConfig);
 router.put("/homepage-config/footer", authMiddleware, adminMiddleware, updateFooterConfig);
+router.put("/homepage-config/highlights", authMiddleware, adminMiddleware, updateHighlightsConfig);
+router.put("/homepage-config/about", authMiddleware, adminMiddleware, updateAboutConfig);
 
 // Customer Activity Tracker — admin+superadmin, gated by CUSTOMER_ACTIVITY_TRACKER feature
 router.get("/tracker/customers", authMiddleware, adminMiddleware, featureGate("CUSTOMER_ACTIVITY_TRACKER"), getTrackedCustomers);
 router.get("/tracker/customers/:userId/wishlist", authMiddleware, adminMiddleware, featureGate("CUSTOMER_ACTIVITY_TRACKER"), getCustomerWishlist);
 router.get("/tracker/customers/:userId/cart", authMiddleware, adminMiddleware, featureGate("CUSTOMER_ACTIVITY_TRACKER"), getCustomerCart);
-
-// Rental management routes under /api/admin/rentals
-router.use("/rentals", authMiddleware, adminMiddleware, featureGate("RENTAL_MANAGEMENT"), rentalRouter);
 
 export default router;

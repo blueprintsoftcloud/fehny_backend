@@ -8,10 +8,24 @@ import { checkQuota } from "../utils/quotaChecker";
 // GET /api/categories
 export const categoryList = async (req: Request, res: Response) => {
   try {
+    const { search } = req.query;
+    let whereClause: any = {};
+
+    if (search && typeof search === "string" && search.trim() !== "") {
+      const q = search.trim();
+      whereClause = {
+        OR: [
+          { name: { contains: q, mode: "insensitive" } },
+          { code: { contains: q, mode: "insensitive" } },
+          { description: { contains: q, mode: "insensitive" } },
+        ],
+      };
+    }
+
     const list = await prisma.category.findMany({
+      where: whereClause,
       orderBy: { name: "asc" },
     });
-    console.log("Categories from DB:", list); // Debug log
     res.json({ list });
   } catch (err: any) {
     logger.error("categoryList error", err);

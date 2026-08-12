@@ -89,12 +89,10 @@ export const updateWarehouseSettings = async (req: Request, res: Response) => {
 // ── Shipping Configuration ────────────────────────────────────────────────────────────
 
 const SHIPPING_DEFAULTS: Record<string, string> = {
-  SHIPPING_SAME_STATE: "Kerala",
-  SHIPPING_OTHER_STATE_FLAT: "150",
-  SHIPPING_SAME_STATE_BASE: "50",
   SHIPPING_SAME_STATE_PER_KM: "5",
   SHIPPING_SAME_STATE_FREE_KM: "10",
-  SHIPPING_MANUAL_FLAT: "50",
+  SHIPPING_NO_LOCATION_FLAT: "50",
+  SHIPPING_STATE_RATES: JSON.stringify({ Kerala: 50 }),
 };
 
 // GET /api/settings/shipping-config  (admin / super-admin)
@@ -102,15 +100,25 @@ export const getShippingConfig = async (req: Request, res: Response) => {
   try {
     const keys = Object.keys(SHIPPING_DEFAULTS);
     const settings = await prisma.appSetting.findMany({ where: { key: { in: keys } } });
-    const map: Record<string, string> = {};
+    const map: Record<string, any> = {};
     for (const s of settings) map[s.key] = s.value;
+
+    let stateRates: Record<string, number> = { Kerala: 50 };
+    if (map["SHIPPING_STATE_RATES"]) {
+      try {
+        stateRates = typeof map["SHIPPING_STATE_RATES"] === "string"
+          ? JSON.parse(map["SHIPPING_STATE_RATES"])
+          : map["SHIPPING_STATE_RATES"];
+      } catch (e) {
+        logger.error("Failed to parse state rates map", e);
+      }
+    }
+
     res.json({
-      sameStateName: map["SHIPPING_SAME_STATE"] ?? SHIPPING_DEFAULTS["SHIPPING_SAME_STATE"],
-      otherStateFlatRate: Number(map["SHIPPING_OTHER_STATE_FLAT"] ?? 150),
-      sameStateBaseRate: Number(map["SHIPPING_SAME_STATE_BASE"] ?? 50),
       sameStatePerKmRate: Number(map["SHIPPING_SAME_STATE_PER_KM"] ?? 5),
       sameStateFreeKmThreshold: Number(map["SHIPPING_SAME_STATE_FREE_KM"] ?? 10),
-      manualFlatRate: Number(map["SHIPPING_MANUAL_FLAT"] ?? 50),
+      noLocationFlatRate: Number(map["SHIPPING_NO_LOCATION_FLAT"] ?? 50),
+      stateRates,
     });
   } catch (err: any) {
     logger.error("getShippingConfig error", err);
@@ -122,26 +130,36 @@ export const getShippingConfig = async (req: Request, res: Response) => {
 export const updateShippingConfig = async (req: Request, res: Response) => {
   try {
     const {
-      sameStateName,
-      otherStateFlatRate,
-      sameStateBaseRate,
       sameStatePerKmRate,
       sameStateFreeKmThreshold,
-      manualFlatRate,
+      noLocationFlatRate,
+      stateRates,
     } = req.body;
-    const entries: Record<string, string> = {};
-    if (sameStateName !== undefined) entries["SHIPPING_SAME_STATE"] = String(sameStateName);
-    if (otherStateFlatRate !== undefined) entries["SHIPPING_OTHER_STATE_FLAT"] = String(Number(otherStateFlatRate));
-    if (sameStateBaseRate !== undefined) entries["SHIPPING_SAME_STATE_BASE"] = String(Number(sameStateBaseRate));
+    const entries: Record<string, any> = {};
     if (sameStatePerKmRate !== undefined) entries["SHIPPING_SAME_STATE_PER_KM"] = String(Number(sameStatePerKmRate));
     if (sameStateFreeKmThreshold !== undefined) entries["SHIPPING_SAME_STATE_FREE_KM"] = String(Number(sameStateFreeKmThreshold));
-    if (manualFlatRate !== undefined) entries["SHIPPING_MANUAL_FLAT"] = String(Number(manualFlatRate));
+    if (noLocationFlatRate !== undefined) entries["SHIPPING_NO_LOCATION_FLAT"] = String(Number(noLocationFlatRate));
+    if (stateRates !== undefined) {
+      entries["SHIPPING_STATE_RATES"] = typeof stateRates === "string" ? stateRates : JSON.stringify(stateRates);
+    }
 
     await Promise.all(
       Object.entries(entries).map(([key, value]) =>
         prisma.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } })
       )
     );
+
+    // Clean up/delete old settings keys entirely
+    const oldKeys = [
+      "SHIPPING_SAME_STATE",
+      "SHIPPING_OTHER_STATE_FLAT",
+      "SHIPPING_SAME_STATE_BASE",
+      "SHIPPING_MANUAL_FLAT",
+    ];
+    await prisma.appSetting.deleteMany({
+      where: { key: { in: oldKeys } }
+    });
+
     await createAuditLog({ req, action: "UPDATE_SHIPPING_CONFIG", entity: "AppSetting", details: req.body });
     res.json({ message: "Shipping configuration updated" });
   } catch (err: any) {

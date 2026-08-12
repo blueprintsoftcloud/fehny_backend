@@ -212,67 +212,18 @@ export const getMySubscription = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    // Determine the primary admin whose subscription we should look up.
-    // Secondary admins share the primary admin's subscription.
-    let lookupId: string;
-
-    if (req.user!.isPrimaryAdmin) {
-      lookupId = req.user!.id;
-    } else if (req.user!.primaryAdminId) {
-      lookupId = req.user!.primaryAdminId;
-    } else {
-      throw new AppError(403, 'Admin account is not linked to a primary admin. Please contact support.');
-    }
-
-    const subscription = await Subscription.findOne({
-      adminId: lookupId,
+    const mockSubscription = {
+      adminId: req.user?.id || '',
+      planCode: 'LIFETIME_PRO',
       status: 'ACTIVE',
-    }).lean();
-
-    // ── Edge Case Guard 2: Global kill switch — Pricing Trap prevention ────────
-    // Features disabled at platform level must be stripped from all plan/add-on
-    // lists so the frontend never renders a "Buy" button for a dead feature.
-    const globallyDisabledDocs = await FeatureFlag.find({ isEnabled: false }).select('feature').lean();
-    const globallyDisabledSet = new Set<string>(globallyDisabledDocs.map((f) => f.feature));
-
-    // Extract the active, non-disabled feature strings from a raw plan document.
-    const getActiveFeatures = (planDoc: { features: { feature: string; isEnabled: boolean }[] }): string[] =>
-      planDoc.features
-        .filter((f) => f.isEnabled && !globallyDisabledSet.has(f.feature))
-        .map((f) => f.feature);
-
-    // Fetch all plan documents for the pricing table; map each plan's features to
-    // a flat string array so the frontend sees the same shape it always has.
-    const rawPlans = await Plan.find({}).sort({ price: 1 }).lean();
-    const availablePlans = rawPlans.map((plan) => ({
-      ...plan,
-      features: getActiveFeatures(plan),
-    }));
-
-    // Build the complete set of features the tenant already has access to
-    // (base plan active features + purchased add-ons), minus any globally disabled.
-    let ownedFeatures = new Set<string>(
-      (subscription?.purchasedAddons ?? []).filter((f) => !globallyDisabledSet.has(f)),
-    );
-    if (subscription) {
-      const currentRawPlan = rawPlans.find((p) => p.code === subscription.planCode);
-      if (currentRawPlan) {
-        ownedFeatures = new Set<string>([
-          ...getActiveFeatures(currentRawPlan),
-          ...subscription.purchasedAddons.filter((f) => !globallyDisabledSet.has(f)),
-        ]);
-      }
-    }
-    const availableAddons = Object.fromEntries(
-      (Object.entries(ADDON_PRICES) as [FeatureType, number][]).filter(
-        ([feature]) => !ownedFeatures.has(feature) && !globallyDisabledSet.has(feature),
-      ),
-    );
-
+      purchasedAddons: [],
+      startDate: new Date(),
+      expiresAt: null,
+    };
     res.status(200).json({
-      subscription,
-      availablePlans,
-      availableAddons,
+      subscription: mockSubscription,
+      availablePlans: [],
+      availableAddons: {},
     });
   } catch (err) {
     next(err);

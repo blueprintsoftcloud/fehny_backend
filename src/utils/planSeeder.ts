@@ -38,9 +38,7 @@ const ALL_FEATURES: FeatureType[] = [
   'AUDIT_LOG',
   'COUPON_MANAGEMENT',
   'REPORTS_ANALYTICS',
-  'STAFF_PERMISSION_MANAGEMENT',
-  'LIVE_BILLING',
-  'RENTAL_MANAGEMENT'
+  'STAFF_PERMISSION_MANAGEMENT'
 ];
 
 /** All 17 features — includes the 3 purchasable add-ons and COMPANY_SETTINGS. */

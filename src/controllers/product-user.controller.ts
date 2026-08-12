@@ -43,6 +43,7 @@ export const getAllProducts = async (req: Request, res: Response) => {
           name: true,
           image: true,
           description: true,
+          brand: true,
           price: true,
           discount: true,
           category: { select: { id: true, name: true } },
@@ -255,6 +256,7 @@ export const productCard = async (req: Request, res: Response) => {
       select: {
         id: true,
         name: true,
+        brand: true,
         price: true,
         discount: true,
         image: true,
@@ -350,11 +352,11 @@ export const searchProducts = async (req: Request, res: Response) => {
         select: {
           id: true,
           name: true,
+          brand: true,
           price: true,
           discount: true,
           rating: true,
           image: true,
-          rentalStock: true,
           category: { select: { id: true, name: true } },
         },
       }),
@@ -471,6 +473,7 @@ export const globalSearch = async (req: Request, res: Response) => {
         select: {
           id: true,
           name: true,
+          brand: true,
           price: true,
           discount: true,
           image: true,

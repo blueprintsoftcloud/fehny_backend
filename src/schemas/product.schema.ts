@@ -13,6 +13,7 @@ export const productAddSchema = z.object({
     .max(200, "Name too long")
     .trim(),
   description: z.string().max(2000, "Description too long").trim().optional(),
+  brand: z.string().max(100, "Brand too long").trim().optional(),
   purchasePrice: z
     .union([z.string(), z.number()])
     .transform((v) => parseFloat(String(v)))
@@ -28,10 +29,8 @@ export const productAddSchema = z.object({
   stock: z
     .union([z.string(), z.number()])
     .transform((v) => parseInt(String(v), 10))
-    .refine((v) => !isNaN(v) && v >= 0, "Stock must be a non-negative integer")
     .optional()
     .default(0),
-  rentalStock: z.any().optional(),
   sizes: z.any().optional(),
   discount: z
     .union([z.string(), z.number()])
@@ -45,6 +44,7 @@ export const productUpdateSchema = z.object({
   code: z.string().min(1).max(50).trim().optional(),
   name: z.string().min(1).max(200).trim().optional(),
   description: z.string().max(2000).trim().optional(),
+  brand: z.string().max(100).trim().optional(),
   purchasePrice: z
     .union([z.string(), z.number()])
     .transform((v) => parseFloat(String(v)))
@@ -61,7 +61,6 @@ export const productUpdateSchema = z.object({
     .transform((v) => parseInt(String(v), 10))
     .refine((v) => !isNaN(v) && v >= 0, "Stock must be a non-negative integer")
     .optional(),
-  rentalStock: z.any().optional(),
   sizes: z.any().optional(),
   discount: z
     .union([z.string(), z.number()])

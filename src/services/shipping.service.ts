@@ -95,22 +95,21 @@ export const calculateShipping = (
 
 // ── Configurable shipping ──────────────────────────────────────────────────────
 
+import NodeGeocoder from "node-geocoder";
+const geocoder = NodeGeocoder({ provider: "openstreetmap" });
+
 export interface ShippingConfig {
-  sameStateName: string;           // e.g. "Kerala"
-  otherStateFlatRate: number;      // ₹150 default
-  sameStateBaseRate: number;       // ₹50 default
-  sameStatePerKmRate: number;      // ₹5/km default
   sameStateFreeKmThreshold: number; // 10 km default
-  manualFlatRate: number;          // ₹50 default
+  sameStatePerKmRate: number;      // ₹5/km default
+  noLocationFlatRate: number;      // ₹50 default
+  stateRates: Record<string, number>;
 }
 
 export const DEFAULT_SHIPPING_CONFIG: ShippingConfig = {
-  sameStateName: "Kerala",
-  otherStateFlatRate: 150,
-  sameStateBaseRate: 50,
-  sameStatePerKmRate: 5,
   sameStateFreeKmThreshold: 10,
-  manualFlatRate: 50,
+  sameStatePerKmRate: 5,
+  noLocationFlatRate: 50,
+  stateRates: { Kerala: 50 },
 };
 
 export interface ShippingBreakdown {
@@ -120,61 +119,54 @@ export interface ShippingBreakdown {
   label: string;
 }
 
+export const resolvePincodeToCentroid = async (zipCode: string): Promise<{ lat: number; lng: number } | null> => {
+  const cleanZip = zipCode.trim();
+  if (!/^\d{6}$/.test(cleanZip)) return null;
+  try {
+    const results = await geocoder.geocode(`${cleanZip}, India`);
+    if (results && results.length > 0) {
+      const lat = results[0].latitude;
+      const lng = results[0].longitude;
+      if (lat !== undefined && lng !== undefined && !isNaN(lat) && !isNaN(lng)) {
+        return { lat, lng };
+      }
+    }
+  } catch {
+    // Ignored
+  }
+  return null;
+};
+
 /**
  * DB-config-aware shipping calculator — rates come from ShippingConfig (stored in AppSetting).
  * Keeps the same logic as calculateShipping but uses configurable thresholds.
  */
-export const calculateShippingWithConfig = (
+export const calculateShippingWithConfig = async (
   customerLat: number,
   customerLng: number,
   country: string,
   state: string,
+  zipCode: string = "",
   config: ShippingConfig = DEFAULT_SHIPPING_CONFIG,
   warehouseLat: number = DEFAULT_WAREHOUSE.lat,
   warehouseLng: number = DEFAULT_WAREHOUSE.lng,
-): ShippingBreakdown => {
+): Promise<ShippingBreakdown> => {
   // No international shipping
   if (country && country.toLowerCase() !== "india") {
     return { shippingCharge: 0, distanceKm: 0, type: "free", label: "No international shipping available" };
   }
 
-  // Different Indian state — flat rate
-  if (state && state.toLowerCase() !== config.sameStateName.toLowerCase()) {
-    return {
-      shippingCharge: config.otherStateFlatRate,
-      distanceKm: 0,
-      type: "other_state",
-      label: `Other Indian state — flat \u20b9${config.otherStateFlatRate}`,
-    };
-  }
+  const stateClean = (state || "").trim().toLowerCase();
+  const rates = config.stateRates || {};
+  const matchedKey = Object.keys(rates).find((k) => k.toLowerCase() === stateClean);
+  const baseRate = matchedKey ? rates[matchedKey] : 0;
+  const matchedStateName = matchedKey || state || "India";
 
-  // Same state but no GPS (manual address)
-  if (!isValidCoord(customerLat, customerLng)) {
-    return {
-      shippingCharge: config.manualFlatRate,
-      distanceKm: 0,
-      type: "manual",
-      label: `Manual address (no GPS) — \u20b9${config.manualFlatRate} flat`,
-    };
-  }
-
-  // Same state with GPS — distance-based
-  const distanceKm = calculateDistance(warehouseLat, warehouseLng, customerLat, customerLng);
-  if (distanceKm <= config.sameStateFreeKmThreshold) {
-    return {
-      shippingCharge: config.sameStateBaseRate,
-      distanceKm,
-      type: "same_state_gps",
-      label: `${config.sameStateName} \u00b7 ${distanceKm.toFixed(1)} km \u00b7 \u20b9${config.sameStateBaseRate} base`,
-    };
-  }
-  const extraKm = Math.round(distanceKm - config.sameStateFreeKmThreshold);
-  const shippingCharge = config.sameStateBaseRate + extraKm * config.sameStatePerKmRate;
   return {
-    shippingCharge,
-    distanceKm,
-    type: "same_state_gps",
-    label: `${config.sameStateName} \u00b7 ${distanceKm.toFixed(1)} km \u00b7 \u20b9${config.sameStateBaseRate} + \u20b9${config.sameStatePerKmRate}\u00d7${extraKm} km extra`,
+    shippingCharge: baseRate,
+    distanceKm: 0,
+    type: "manual",
+    label: `${matchedStateName} base rate — \u20b9${baseRate} flat`,
   };
 };
 

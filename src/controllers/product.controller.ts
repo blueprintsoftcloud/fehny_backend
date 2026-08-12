@@ -53,7 +53,7 @@ export const productList = async (req: Request, res: Response) => {
 // POST /api/products/add  (admin)
 export const productAdd = async (req: Request, res: Response) => {
   try {
-    const { code, name, description, price, purchasePrice, category, stock, rentalStock, discount } = req.body;
+    const { code, name, description, price, purchasePrice, category, stock, discount, brand } = req.body;
     const sizesRaw = req.body.sizes;
     const sizes: string[] = Array.isArray(sizesRaw) ? sizesRaw : (sizesRaw ? [sizesRaw] : []);
 
@@ -64,12 +64,12 @@ export const productAdd = async (req: Request, res: Response) => {
     }
 
     const existing = await prisma.product.findFirst({
-      where: { OR: [{ code }, { name }] },
+      where: { code },
     });
     if (existing) {
       return res
         .status(400)
-        .json({ message: "A product with this code or name already exists" });
+        .json({ message: "A product with this code already exists" });
     }
 
     // Verify category exists
@@ -99,6 +99,7 @@ export const productAdd = async (req: Request, res: Response) => {
         code,
         name,
         description: description ?? null,
+        brand: brand ?? null,
         price: parseFloat(price),
         purchasePrice: purchasePrice != null ? parseFloat(purchasePrice) : null,
         categoryId: category,
@@ -106,7 +107,6 @@ export const productAdd = async (req: Request, res: Response) => {
         images: additionalImages,
         stock: stock ? parseInt(stock) : 0,
         stockQuantity: stock ? parseInt(stock) : 0,
-        rentalStock: (rentalStock !== undefined && rentalStock !== null && rentalStock !== "") ? parseInt(rentalStock) : (stock ? parseInt(stock) : 0),
         sizes,
         discount: discount ? parseFloat(discount) : 0,
       },
@@ -151,7 +151,7 @@ export const productAdd = async (req: Request, res: Response) => {
 export const productUpdate = async (req: Request, res: Response) => {
   try {
     const id = req.params.id as string;
-    const { code, name, description, price, purchasePrice, category, stock, rentalStock, discount } = req.body;
+    const { code, name, description, price, purchasePrice, category, stock, discount, brand } = req.body;
     const sizesRaw = req.body.sizes;
     const sizes: string[] | undefined = sizesRaw !== undefined
       ? (Array.isArray(sizesRaw) ? sizesRaw : [sizesRaw])
@@ -197,6 +197,7 @@ export const productUpdate = async (req: Request, res: Response) => {
         code: code ?? existing.code,
         name: name ?? existing.name,
         description: description ?? existing.description,
+        brand: brand !== undefined ? brand : existing.brand,
         price: price ? parseFloat(price) : existing.price,
         purchasePrice: purchasePrice !== undefined ? (purchasePrice !== null ? parseFloat(purchasePrice) : null) : existing.purchasePrice,
         categoryId: category ?? existing.categoryId,
@@ -204,7 +205,6 @@ export const productUpdate = async (req: Request, res: Response) => {
         images: updatedImages,
         stock: stock !== undefined ? parseInt(stock) : existing.stock,
         stockQuantity: stock !== undefined ? parseInt(stock) : existing.stockQuantity,
-        rentalStock: (rentalStock !== undefined && rentalStock !== null && rentalStock !== "") ? parseInt(rentalStock) : (stock !== undefined ? parseInt(stock) : existing.rentalStock),
         sizes: sizes ?? existing.sizes,
         discount: discount !== undefined ? parseFloat(discount) : existing.discount,
       },

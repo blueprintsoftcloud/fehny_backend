@@ -28,7 +28,6 @@ import {
   Attribute,
   AttributeValue,
   PasswordReset,
-  RentalBooking,
 } from '../models/mongoose';
 
 const MODEL_MAP: Record<string, any> = {
@@ -60,7 +59,6 @@ const MODEL_MAP: Record<string, any> = {
   attributevalue: AttributeValue,
   companysettings: CompanySettings,
   passwordreset: PasswordReset,
-  rentalbooking: RentalBooking,
 };
 
 const RELATION_MAP: Record<string, Record<string, { localField: string; foreignModel: string; foreignField: string; isArray?: boolean }>> = {

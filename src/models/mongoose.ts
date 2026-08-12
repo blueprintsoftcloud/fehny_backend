@@ -25,8 +25,6 @@ export const FeatureEnum = [
   'PRODUCT_REVIEWS',
   'HOMEPAGE_MANAGEMENT',
   'ADMIN_ORDER',
-  'LIVE_BILLING',
-  'RENTAL_MANAGEMENT',
 ] as const;
 export type Feature = typeof FeatureEnum[number];
 export const OrderStatusEnum = ['PROCESSING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const;
@@ -147,11 +145,11 @@ export interface IProduct extends Document {
   code: string;
   name: string;
   description?: string;
+  brand?: string;
   purchasePrice?: number;
   price: number;
   stock: number;
   stockQuantity: number;
-  rentalStock: number;
   sizes: string[];
   discount: number;
   image?: string;
@@ -171,11 +169,11 @@ const ProductSchema = new Schema<IProduct>(
     code: { type: String, unique: true, required: true },
     name: { type: String, required: true },
     description: String,
+    brand: String,
     purchasePrice: Number,
     price: { type: Number, required: true },
     stock: { type: Number, default: 0 },
     stockQuantity: { type: Number, default: 0 },
-    rentalStock: { type: Number, default: 0 },
     sizes: { type: [String], default: [] },
     discount: { type: Number, default: 0 },
     image: String,
@@ -898,127 +896,7 @@ saaSOrderSchema.index({ createdAt: -1 });
 
 export const SaaSOrder = mongoose.model<ISaaSOrder>('SaaSOrder', saaSOrderSchema);
 
-// ─────────────────────────────── POS ORDER ───────────────────────────────────
 
-export interface IPOSOrderItem {
-  productId: mongoose.Types.ObjectId;
-  name: string;
-  price: number;
-  quantity: number;
-}
-
-export interface IPOSOrder extends Document {
-  invoiceNo: string;
-  ticketId: string;
-  mode: 'BILLING' | 'KOT';
-  status: 'PENDING_KITCHEN' | 'COMPLETED' | 'CANCELLED';
-  tableNumber?: string;
-  customerName?: string;
-  paymentMethod: 'CASH' | 'ONLINE';
-  items: IPOSOrderItem[];
-  subtotal: number;
-  gstPercent: number;
-  gstAmount: number;
-  serviceCharge?: number;
-  totalAmount: number;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-const POSOrderItemSchema = new Schema<IPOSOrderItem>({
-  productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
-  name: { type: String, required: true },
-  price: { type: Number, required: true },
-  quantity: { type: Number, required: true }
-});
-
-const POSOrderSchema = new Schema<IPOSOrder>(
-  {
-    invoiceNo: { type: String, required: true },
-    ticketId: { type: String, required: false },
-    mode: { type: String, enum: ['BILLING', 'KOT'], required: true },
-    status: { type: String, enum: ['PENDING_KITCHEN', 'COMPLETED', 'CANCELLED'], required: true },
-    tableNumber: String,
-    customerName: String,
-    paymentMethod: { type: String, enum: ['CASH', 'ONLINE'], default: 'CASH' },
-    items: [POSOrderItemSchema],
-    subtotal: { type: Number, required: true },
-    gstPercent: { type: Number, default: 0 },
-    gstAmount: { type: Number, default: 0 },
-    serviceCharge: { type: Number, default: 0 },
-    totalAmount: { type: Number, required: true }
-  },
-  { timestamps: true }
-);
-
-POSOrderSchema.index({ invoiceNo: 1 });
-POSOrderSchema.index({ ticketId: 1 });
-POSOrderSchema.index({ status: 1 });
-POSOrderSchema.index({ mode: 1 });
-
-export const POSOrder = mongoose.model<IPOSOrder>('POSOrder', POSOrderSchema);
-
-
-// ───────────────────────────── RENTAL BOOKING ───────────────────────────────
-
-export interface IRentalBookingItem {
-  productId: mongoose.Types.ObjectId;
-  quantity: number;
-}
-
-export interface IRentalBooking extends Document {
-  customerName: string;
-  phone: string;
-  address?: string;
-  items: IRentalBookingItem[];
-  fromDate: Date;
-  toDate: Date;
-  totalDurationDays?: number;
-  advancePaid: number;
-  paymentMethod: 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER';
-  documents: string[];
-  status: 'Active' | 'Returned' | 'Overdue';
-  submitTime?: Date;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-const RentalBookingItemSchema = new Schema<IRentalBookingItem>({
-  productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
-  quantity: { type: Number, min: 1, required: true }
-});
-
-const RentalBookingSchema = new Schema<IRentalBooking>(
-  {
-    customerName: { type: String, required: true },
-    phone: { type: String, required: true },
-    address: String,
-    items: { type: [RentalBookingItemSchema], required: true },
-    fromDate: { type: Date, required: true },
-    toDate: { type: Date, required: true },
-    totalDurationDays: Number,
-    advancePaid: { type: Number, default: 0 },
-    paymentMethod: {
-      type: String,
-      enum: ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'],
-      default: 'CASH'
-    },
-    documents: { type: [String], default: [] },
-    status: {
-      type: String,
-      enum: ['Active', 'Returned', 'Overdue'],
-      default: 'Active'
-    },
-    submitTime: { type: Date }
-  },
-  { timestamps: true }
-);
-
-RentalBookingSchema.index({ status: 1 });
-RentalBookingSchema.index({ customerName: 1 });
-RentalBookingSchema.index({ fromDate: 1, toDate: 1 });
-
-export const RentalBooking = mongoose.model<IRentalBooking>('RentalBooking', RentalBookingSchema);
 
 
 

@@ -202,7 +202,7 @@ export const getDashboardData = async (_req: Request, res: Response) => {
         .limit(8),
       // Recent orders
       Order.find()
-        .select('id finalAmount orderStatus paymentStatus paymentMethod createdAt')
+        .select('id finalAmount orderStatus paymentStatus paymentMethod createdAt shippingAddress')
         .populate('userId', 'username email')
         .sort({ createdAt: -1 })
         .limit(8),

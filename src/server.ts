@@ -33,7 +33,7 @@ import paymentLogRoutes from "./routes/paymentLog.routes";
 import reviewRoutes from "./routes/review.routes";
 import homeBannerRoutes from "./routes/homeBanner.routes";
 import billingRoutes from "./routes/billing.routes";
-import posOrderRoutes from "./routes/posOrder.routes";
+
 
 const app = express();
 const server = http.createServer(app);
@@ -143,7 +143,7 @@ app.use("/api/payment-logs", paymentLogRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/home-banners", homeBannerRoutes);
 app.use("/api/billing", billingRoutes);
-app.use("/api/orders", posOrderRoutes);
+
 
 // ── Error Handler ─────────────────────────────────────────────────────────────
 app.use(errorHandler);

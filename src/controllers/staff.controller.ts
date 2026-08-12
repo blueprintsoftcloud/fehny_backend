@@ -152,6 +152,7 @@ export const getStaffDashboard = async (_req: Request, res: Response) => {
         paymentStatus: true,
         paymentMethod: true,
         createdAt: true,
+        shippingAddress: true,
         user: { select: { username: true, email: true } },
       },
     });
@@ -178,6 +179,8 @@ export const getStaffDashboard = async (_req: Request, res: Response) => {
       orderStatus,
       revenueChart: Object.values(byDay),
       topProducts,
+      recentOrders,
+      paymentMethods,
     });
   } catch (err: any) {
     logger.error("getStaffDashboard error", err);

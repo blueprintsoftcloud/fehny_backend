@@ -64,8 +64,8 @@ export const saveLocationAndGetShipping = async (req: Request, res: Response) =>
     let distanceKm = 0;
     if (await isWarehouseEnabled()) {
       const [warehouse, config] = await Promise.all([getWarehouseCoords(), getShippingConfigFromDB()]);
-      const result = calculateShippingWithConfig(
-        latitude, longitude, data.country ?? "", data.state ?? "", config, warehouse.lat, warehouse.lng,
+      const result = await calculateShippingWithConfig(
+        latitude, longitude, data.country ?? "", data.state ?? "", data.zipcode ?? "", config, warehouse.lat, warehouse.lng,
       );
       shippingCharge = result.shippingCharge;
       distanceKm = result.distanceKm;
@@ -111,7 +111,7 @@ export const saveManualAddress = async (req: Request, res: Response) => {
     let shippingCharge = 0;
     if (await isWarehouseEnabled()) {
       const [warehouse, config] = await Promise.all([getWarehouseCoords(), getShippingConfigFromDB()]);
-      shippingCharge = calculateShippingWithConfig(0, 0, country, state ?? "", config, warehouse.lat, warehouse.lng).shippingCharge;
+      shippingCharge = (await calculateShippingWithConfig(0, 0, country, state ?? "", zipCode, config, warehouse.lat, warehouse.lng)).shippingCharge;
     }
 
     const existingDefault = await Address.findOne({ userId, isDefault: true });
@@ -154,9 +154,9 @@ export const previewShipping = async (req: Request, res: Response) => {
 
     const [warehouse, config] = await Promise.all([getWarehouseCoords(), getShippingConfigFromDB()]);
 
-    // Manual mode — no GPS, use provided state for rate lookup
+    // Manual mode — no GPS, use provided state/zipCode for rate lookup
     if (manual) {
-      const result = calculateShippingWithConfig(0, 0, "India", manualState ?? "", config, warehouse.lat, warehouse.lng);
+      const result = await calculateShippingWithConfig(0, 0, "India", manualState ?? "", req.body.zipCode ?? "", config, warehouse.lat, warehouse.lng);
       return res.json({ ...result, free: false });
     }
 
@@ -180,7 +180,7 @@ export const previewShipping = async (req: Request, res: Response) => {
       }
     } catch { /* geocoding failed — proceed with empty state */ }
 
-    const result = calculateShippingWithConfig(latitude, longitude, country, state, config, warehouse.lat, warehouse.lng);
+    const result = await calculateShippingWithConfig(latitude, longitude, country, state, zipCode, config, warehouse.lat, warehouse.lng);
     return res.json({ ...result, address: fullAddress, city, state, country, zipCode, lat: latitude, lng: longitude, free: false });
   } catch (err: any) {
     logger.error("previewShipping error", err);

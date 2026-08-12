@@ -24,8 +24,6 @@ const ALL_FEATURES: Feature[] = [
   "PRODUCT_REVIEWS",
   "HOMEPAGE_MANAGEMENT",
   "ADMIN_ORDER",
-  "LIVE_BILLING",
-  "RENTAL_MANAGEMENT",
 ];
 
 // ─── Feature-flag labels for the UI ──────────────────────────────────────────
@@ -46,8 +44,6 @@ export const FEATURE_LABELS: Record<FeatureType, string> = {
   PRODUCT_REVIEWS: "Product Reviews & Ratings",
   HOMEPAGE_MANAGEMENT: "Homepage Content Management",
   ADMIN_ORDER: "Admin: Place Order on Behalf of Customer",
-  LIVE_BILLING: "POS Live Billing & Kitchen Orders",
-  RENTAL_MANAGEMENT: "Rental Management Module",
 };
 
 /**
@@ -68,78 +64,15 @@ export const getFeatureFlags = async (req: Request, res: Response, next: NextFun
   try {
     const globalFlags = await FeatureFlag.find({}).lean();
     const globalFlagMap = new Map(globalFlags.map(f => [f.feature, f.isEnabled]));
-    // ── SUPER_ADMIN: bypass all subscription checks ───────────────────────────
-    if (req.user!.role === "SUPER_ADMIN") {
-      const result = SYSTEM_FEATURES.map((feature: FeatureType) => {
-        const isGloballyEnabled = globalFlagMap.get(feature) !== false;
-        return {
-          feature,
-          label: FEATURE_LABELS[feature],
-          isEnabled: isGloballyEnabled,
-          isOwned: true,
-          isGloballyEnabled,
-        };
-      });
-      return res.json(result);
-    }
-
-    // ── Resolve tenant owner ID ───────────────────────────────────────────────
-    // Primary admins own the subscription; secondary admins and staff share the
-    // primary admin's subscription via the primaryAdminId pointer.
-    const lookupId = req.user!.isPrimaryAdmin
-      ? req.user!.id
-      : req.user!.primaryAdminId;
-
-    let isManagerSuperAdmin = false;
-    if (req.user!.role === "STAFF" && req.user!.primaryAdminId) {
-      const manager = await User.findById(req.user!.primaryAdminId).select("role").lean();
-      if (manager && manager.role === "SUPER_ADMIN") {
-        isManagerSuperAdmin = true;
-      }
-    }
-
-    if (isManagerSuperAdmin) {
-      const result = SYSTEM_FEATURES.map((feature: FeatureType) => {
-        const isGloballyEnabled = globalFlagMap.get(feature) !== false;
-        return {
-          feature,
-          label: FEATURE_LABELS[feature],
-          isEnabled: isGloballyEnabled,
-          isOwned: true,
-          isGloballyEnabled,
-        };
-      });
-      return res.json(result);
-    }
-
-    const allowedFeatures = new Set<string>();
-
-    if (lookupId) {
-      const sub = await Subscription.findOne({ adminId: lookupId, status: "ACTIVE" }).lean();
-
-      if (sub) {
-        const planMeta = await Plan.findOne({ code: sub.planCode }).lean();
-
-        if (planMeta) {
-          planMeta.features.forEach((f) => {
-            if (f.isEnabled) allowedFeatures.add(f.feature);
-          });
-        }
-
-        sub.purchasedAddons.forEach((f: FeatureType) => allowedFeatures.add(f));
-      }
-    }
 
     const result = SYSTEM_FEATURES.map((feature: FeatureType) => {
-      const isOwned = allowedFeatures.has(feature);
       const isGloballyEnabled = globalFlagMap.get(feature) !== false;
-
       return {
         feature,
         label: FEATURE_LABELS[feature],
-        isEnabled: isOwned && isGloballyEnabled, 
-        isOwned,                                
-        isGloballyEnabled,                       
+        isEnabled: isGloballyEnabled,
+        isOwned: true,
+        isGloballyEnabled,
       };
     });
 
@@ -518,38 +451,27 @@ export const getAdminSubscription = async (
   try {
     const { adminId } = req.params;
 
-    // 1. Verify user and resolve the correct Primary Admin ID
-    const targetUser = await User.findById(adminId).select('isPrimaryAdmin primaryAdminId').lean();
-    
-    if (!targetUser) {
-      res.status(404).json({ message: "Admin user not found." });
-      return;
-    }
+    const mockSubscription = {
+      adminId,
+      planCode: 'LIFETIME_PRO',
+      status: 'ACTIVE',
+      purchasedAddons: [],
+      startDate: new Date(),
+      expiresAt: null,
+    };
 
-    const lookupId = targetUser.isPrimaryAdmin ? adminId : targetUser.primaryAdminId;
-
-    if (!lookupId) {
-      res.status(400).json({ message: "This account is not linked to a primary admin subscription." });
-      return;
-    }
-
-    // 2. Fetch the active subscription
-    const subscription = await Subscription.findOne({ 
-      adminId: lookupId, 
-      status: "ACTIVE" 
-    }).lean();
-
-    if (!subscription) {
-      res.status(404).json({ message: "No active subscription found for this tenant." });
-      return;
-    }
-
-    // 3. Fetch the full Plan metadata so the frontend can display the plan name and limits
-    const plan = await Plan.findOne({ code: subscription.planCode }).lean();
+    const mockPlan = {
+      code: 'LIFETIME_PRO',
+      name: 'Lifetime Pro',
+      price: 0,
+      billingCycle: 'LIFETIME',
+      features: SYSTEM_FEATURES.map((f) => ({ feature: f, isEnabled: true })),
+      limits: { admins: 9999, staff: 9999, categories: 9999, productsPerCategory: 9999 },
+    };
 
     res.status(200).json({
-      subscription,
-      plan
+      subscription: mockSubscription,
+      plan: mockPlan
     });
   } catch (err) {
     next(err);

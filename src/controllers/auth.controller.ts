@@ -95,21 +95,7 @@ export const login = async (req: Request, res: Response) => {
     if (!isMatch)
       return res.status(400).json({ message: "Password mismatched" });
 
-    // ── Subscription barrier
-    if (user.role === 'ADMIN') {
-      const lookupId = user.isPrimaryAdmin ? user._id : user.primaryAdminId;
-      if (!lookupId) {
-        return res.status(403).json({
-          message: 'Account error: Secondary Admin is not linked to a Primary account.',
-        });
-      }
-      const sub = await Subscription.findOne({ adminId: lookupId, status: 'ACTIVE' });
-      if (!sub) {
-        return res.status(403).json({
-          message: 'There is no active subscription found. Please connect with the Super Administrator to proceed with login.',
-        });
-      }
-    }
+    // ── Subscription barrier removed (admins can login unconditionally)
 
     // ── Staff Active Status Barrier (shift-left)
     if (user.role === 'STAFF') {

@@ -170,15 +170,16 @@ export const placeOrder = async (req: Request, res: Response) => {
     let shippingCharge: number;
     if (warehouseFeatureEnabled) {
       const [warehouse, shippingConfig] = await Promise.all([getWarehouseCoords(), getShippingConfigFromDB()]);
-      shippingCharge = calculateShippingWithConfig(
+      shippingCharge = (await calculateShippingWithConfig(
         address.latitude ?? 0,
         address.longitude ?? 0,
         address.country,
         address.state,
+        address.zipCode ?? "",
         shippingConfig,
         warehouse.lat,
         warehouse.lng,
-      ).shippingCharge;
+      )).shippingCharge;
     } else {
       shippingCharge = 0; // Warehouse Settings disabled → free shipping
     }
@@ -253,16 +254,6 @@ export const placeOrder = async (req: Request, res: Response) => {
       },
     }).catch((e: any) => logger.warn("PaymentLog create (ORDER_CREATED) failed", e));
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { username: true },
-    });
-    const shortId = order.id.slice(-6);
-
-    const orderRecipients = await getAdminAndStaffRecipients("ORDER_VIEW");
-    await notifyUsers(req, order.id, `New Order from ${user!.username}: ₹${finalAmount}`, "NEW_ORDER", userId, orderRecipients);
-    await notifyUsers(req, order.id, `Your order #${shortId} has been initiated. Proceed to payment.`, "NEW_ORDER", userId, [userId]);
-
     res.status(200).json({ order, rzpOrder, razorpay_key_id: env.RAZORPAY_KEY_ID });
   } catch (err: any) {
     logger.error("placeOrder error", err);
@@ -333,6 +324,8 @@ export const verifyPayment = async (req: Request, res: Response) => {
         select: { username: true },
       });
       const adminIds = await getAdminRecipients();
+      const orderRecipients = await getAdminAndStaffRecipients("ORDER_VIEW");
+      await notifyUsers(req, order.id, `New Order from ${user!.username}: ₹${order.finalAmount}`, "NEW_ORDER", userId, orderRecipients);
       await notifyUsers(req, order.id, `Payment Confirmed: Order #${shortId} by ${user!.username}`, "PAYMENT_SUCCESS", userId, adminIds);
       await notifyUsers(req, order.id, `Success! Payment confirmed for order #${shortId}`, "PAYMENT_SUCCESS", userId, [userId]);
 
@@ -448,15 +441,16 @@ export const placeOrderPOD = async (req: Request, res: Response) => {
     let shippingCharge: number;
     if (warehouseFeatureEnabledPOD) {
       const [warehouse, shippingConfig] = await Promise.all([getWarehouseCoords(), getShippingConfigFromDB()]);
-      shippingCharge = calculateShippingWithConfig(
+      shippingCharge = (await calculateShippingWithConfig(
         address.latitude ?? 0,
         address.longitude ?? 0,
         address.country,
         address.state,
+        address.zipCode ?? "",
         shippingConfig,
         warehouse.lat,
         warehouse.lng,
-      ).shippingCharge;
+      )).shippingCharge;
     } else {
       shippingCharge = 0; // Warehouse Settings disabled → free shipping
     }
@@ -673,7 +667,7 @@ export const getOrdersForAdmin = async (req: Request, res: Response) => {
       prisma.order.findMany({
         where,
         include: {
-          user: { select: { id: true, username: true, email: true } },
+          user: { select: { id: true, username: true, email: true, phone: true } },
           items: {
             include: {
               product: {

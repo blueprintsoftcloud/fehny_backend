@@ -28,10 +28,8 @@ export {
   PaymentLog,
   HomeBanner,
   CustomerTracker,
-  POSOrder,
   Subscription,
   Plan,
-  RentalBooking,
   // Aliases
   Attribute,
   AttributeValue,
@@ -49,7 +47,6 @@ export {
   type ICartItem,
   type IOrder,
   type IOrderItem,
-  type IPOSOrder,
   type IWishlist,
   type IReview,
   type INotification,
@@ -66,7 +63,6 @@ export {
   type ISubscription,
   type SubscriptionStatus,
   type IPlan,
-  type IRentalBooking,
   // Also export enums
   RoleEnum,
   FeatureEnum,
